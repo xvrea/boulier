@@ -37,7 +37,9 @@ function clean(s) { // anything coming from a save is checked again
 }
 let S; try { S = clean(JSON.parse(localStorage.getItem(KEY))); } catch { S = clean(); }
 let cloud = null, busy = false, dirty = false;
-function save() { S.at = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} dirty = true; clearTimeout(save.t); save.t = setTimeout(push, 1500); }
+function save() { S.at = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} dirty = true; clearTimeout(save.t); save.t = setTimeout(push, 1500); tell(); }
+// What the reminder needs to know: today's beads and the streak. Also clears the badge once the goal is met.
+function tell() { if (!window.caches || self !== top) return; const k = dayKey(), d = S.days[k]; caches.open('boulier-state').then(c => c.put('state', new Response(JSON.stringify({ day: k, b: d?.b || 0, g: d?.g || 0, goal: S.goal, run: streak() })))).catch(() => {}); if (d?.g) navigator.clearAppBadge?.()?.catch(() => {}); }
 async function push() { if (!cloud || busy || !dirty) return; busy = true; dirty = false; let ok = true; try { await cloud.set({ json: JSON.stringify(S) }); } catch { ok = false; dirty = true; } busy = false; if (dirty) setTimeout(push, ok ? 1500 : 15000); }
 (async () => { // on claude.ai progress follows the account; elsewhere it stays in the browser
   try {
@@ -148,10 +150,39 @@ const screens = {
     <section><div class="head"><h2>Settings</h2></div><div class="rows">
     <div class="row"><div><h3>Daily goal</h3><p>In beads, starting now</p></div><div class="seg">${[20, 40, 60].map(g => `<button data-goal="${g}" aria-pressed="${S.goal === g}">${g}</button>`).join('')}</div></div>
     <div class="row"><div><h3>Sounds</h3><p>A short sound on every answer</p></div><div class="seg"><button data-snd="0" aria-pressed="${!S.snd}">Off</button><button data-snd="1" aria-pressed="${S.snd}">On</button></div></div>
+    <div class="row" style="grid-template-columns:1fr" id="rem">${reminders()}</div>
     <div class="row" style="grid-template-columns:1fr"><div><h3>Backup</h3><p>Copy this code to keep your progress or move it to another device. To get it back, paste your code here and press Restore.</p><textarea id="bak" aria-label="Backup code" spellcheck="false" autocapitalize="off"></textarea><div class="pair"><button class="go main" data-bak="copy">Copy my code</button><button class="go quiet" data-bak="load">Restore</button></div><p id="bakmsg" role="status" style="margin-top:8px"></p></div></div>
     <div class="row"><div><h3>Erase everything</h3><p>Resets the app</p></div><button class="go quiet" style="margin:0" data-bak="wipe">Erase</button></div></div></section>`;
   }
 };
+/* ---------- Reminders ---------- */
+// The phone makes its own sender key. The code (address + key + hours) goes into the repository's secrets, never into the page or the backup.
+const PKEY = 'boulierPush', HOURS = [9, 12, 17, 20], b64u = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+let P; try { P = JSON.parse(localStorage.getItem(PKEY)); } catch {} P = P && typeof P === 'object' ? P : {}; P.t = Array.isArray(P.t) ? P.t.filter(h => HOURS.includes(h)) : [12, 20];
+const keepP = () => { try { localStorage.setItem(PKEY, JSON.stringify(P)); } catch {} };
+const canPush = () => self === top && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const repo = () => `https://github.com/${location.hostname.split('.')[0]}/${location.pathname.split('/')[1]}`;
+const pushCode = () => b64u(new TextEncoder().encode(JSON.stringify({ v: 1, e: P.e, p: P.p, a: P.a, k: P.k, d: P.d, t: P.t, z: Intl.DateTimeFormat().resolvedOptions().timeZone, s: location.origin + location.pathname })));
+function reminders(msg = '') {
+  const on = P.e && canPush() && Notification.permission === 'granted', hour = h => new Date(2020, 0, 1, h).toLocaleTimeString('en-US', { hour: 'numeric' });
+  return `<div><h3>Reminders</h3><p>${!canPush() ? 'Open Boulier from its icon on your Home Screen to turn these on.' : 'A notification that says how many beads are left before your streak ends.'}</p>` + (canPush() ? `<div class="seg hours">${HOURS.map(h => `<button data-hour="${h}" aria-pressed="${P.t.includes(h)}">${hour(h)}</button>`).join('')}</div>` +
+    (on ? `<ol class="steps"><li>Copy your code. Do it again if you change the times.</li><li>Open GitHub. In <b>Name</b>, type <b>BOULIER_PUSH</b>. In <b>Secret</b>, paste the code.</li><li>Press <b>Add secret</b>.</li></ol><div class="pair"><button class="go main" data-rem="copy">Copy my code</button><a class="go quiet" href="${repo()}/settings/secrets/actions${P.redo ? '/BOULIER_PUSH' : '/new'}" target="_blank" rel="noopener">Open GitHub</a></div><p>Keep this code private: it lets its holder send notifications to this phone.</p>` : `<button class="go main" data-rem="on">Turn on reminders</button>`) : '') + `<p id="remmsg" role="status">${esc(msg)}</p></div>`;
+}
+const redoRem = m => { const e = $('#rem'); if (e) e.innerHTML = reminders(m); };
+async function remind(a) {
+  if (a === 'copy') { const t = pushCode(); P.copied = 1; keepP(); return (navigator.clipboard?.writeText(t) || Promise.reject()).then(() => redoRem('Code copied.'), () => redoRem('Copying was refused. Press the button again.')); }
+  try {
+    if (await Notification.requestPermission() !== 'granted') return redoRem('Notifications are blocked. Allow them in Settings > Notifications > Boulier, then try again.');
+    const reg = await navigator.serviceWorker.ready;
+    if (!P.d) { const k = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']); P.d = (await crypto.subtle.exportKey('jwk', k.privateKey)).d; P.k = b64u(await crypto.subtle.exportKey('raw', k.publicKey)); await (await reg.pushManager.getSubscription())?.unsubscribe(); }
+    const key = Uint8Array.from(atob(P.k.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+    const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+    P.e = sub.endpoint; P.p = b64u(sub.getKey('p256dh')); P.a = b64u(sub.getKey('auth')); keepP();
+    redoRem('This phone is ready. Finish with the three steps above.');
+  } catch { redoRem('The phone could not turn them on. Check your connection and try again.'); }
+}
+// If the phone's address changed or was dropped, the old code no longer works: ask for a new one.
+if (P.e && canPush()) navigator.serviceWorker.ready.then(r => r.pushManager.getSubscription()).then(s => { if (!s || s.endpoint !== P.e) { delete P.e; if (P.copied) P.redo = 1; keepP(); redoRem('Reminders stopped on this phone. Turn them on again and replace the code on GitHub.'); } }).catch(() => {});
 function week() {
   const mon = -((new Date().getDay() + 6) % 7);
   return '<div class="week">' + ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((n, i) => { const k = dayKey(shift(mon + i)), g = S.days[k]?.g; return `<div class="${g ? 'full ' : ''}${mon + i === 0 ? 'today' : ''}" style="--p:${g ? 100 : Math.min(99, beadsOf(k) / S.goal * 100)}"><i></i>${n}</div>`; }).join('') + '</div>';
@@ -306,19 +337,30 @@ function runGrid() {
   round();
 }
 function runBack() {
-  const g = G, N = 22; g.pos = []; for (let i = 0; i < N; i++) { const same = i > 1 && Math.random() < .35; let p = same ? g.pos[i - 2] : r(0, 8); if (!same && i > 1) while (p === g.pos[i - 2]) p = r(0, 8); g.pos.push(p); }
-  g.i = -1; g.good = 0;
-  $('#mid').innerHTML = `<p class="note">Press if the square is the same as two turns ago</p><div class="grid" style="--n:3">${'<i></i>'.repeat(9)}</div>`;
-  $('#pad').innerHTML = `<button class="go" data-p="same">Same</button>`;
-  const c = play.querySelectorAll('.grid i');
-  const step = () => {
-    if (g.i > 1) { const same = g.pos[g.i] === g.pos[g.i - 2]; if (same === !!g.said) g.good++; }
-    if (++g.i >= N) { const v = Math.round(g.good / (N - 2) * 100); return endGame('nback', v, v + '%', 'The goal is to hold the last two squares in mind, not the whole sequence.'); }
-    g.said = false; cnt(`${g.i + 1} / ${N}`); bar((g.i + 1) / N * 100); $('[data-p=same]', play).className = 'go'; c[g.pos[g.i]].classList.add('lit');
-    later(() => c.forEach(x => x.classList.remove('lit')), 750); later(step, 2100);
+  const g = G, mini = (on, t, hit) => `<div class="${hit ? 'hit' : ''}"><div class="grid" style="--n:3">${Array.from({ length: 9 }, (_, i) => `<i class="${i === on ? 'lit' : ''}"></i>`).join('')}</div><span>${t}</span></div>`;
+  const intro = again => {
+    g.same = null; bar(0); cnt('');
+    $('#mid').innerHTML = `<h2>${again ? 'Ready without the hints?' : 'How it works'}</h2><p>One square lights up each turn. Compare it with the one from <b>two turns before</b>, not the last one.</p><div class="how">${mini(0, 'Turn 1', 1)}${mini(4, 'Turn 2')}${mini(0, 'Turn 3', 1)}</div><p>Turn 3 is the same square as turn 1, so you press <b>Same</b>. If it’s different, you do nothing.</p>`;
+    $('#pad').innerHTML = `<button class="go${again ? ' ghost' : ''}" data-p="hints">Practise with hints</button><button class="go${again ? '' : ' ghost'}" data-p="begin">Start the game</button>`;
   };
-  g.same = () => { if (g.said || g.i < 2) return; g.said = true; const ok = g.pos[g.i] === g.pos[g.i - 2]; $('.note', play).textContent = ok ? 'Yes, same' : 'No, different'; beep(ok ? 620 : 170); $('[data-p=same]', play).className = 'go ghost'; };
-  later(step, 1200);
+  const start = hints => {
+    const N = hints ? 12 : 22; g.pos = []; for (let i = 0; i < N; i++) { const same = i > 1 && Math.random() < (hints ? .45 : .35); let p = same ? g.pos[i - 2] : r(0, 8); if (!same && i > 1) while (p === g.pos[i - 2]) p = r(0, 8); g.pos.push(p); }
+    g.i = -1; g.good = 0;
+    $('#mid').innerHTML = `<p class="note">${hints ? 'The dashed square is the one from two turns ago' : 'Same square as two turns ago?'}</p><div class="grid" style="--n:3">${'<i></i>'.repeat(9)}</div>`;
+    $('#pad').innerHTML = `<button class="go" data-p="same">Same</button>`;
+    const c = play.querySelectorAll('.grid i'), note = t => $('.note', play).textContent = t, isSame = () => g.pos[g.i] === g.pos[g.i - 2];
+    const step = () => {
+      let missed = false; if (g.i > 1) { if (isSame() === !!g.said) g.good++; else missed = !g.said; }
+      if (++g.i >= N) { if (hints) return intro(true); const v = Math.round(g.good / (N - 2) * 100); return endGame('nback', v, v + '%', 'The goal is to hold the last two squares in mind, not the whole sequence.'); }
+      g.said = false; cnt(`${g.i + 1} / ${N}`); bar((g.i + 1) / N * 100); $('[data-p=same]', play).className = 'go'; c.forEach(x => x.classList.remove('ago')); c[g.pos[g.i]].classList.add('lit');
+      if (hints && g.i > 1) c[g.pos[g.i - 2]].classList.add('ago');
+      if (missed && !hints) note('Missed one: it was the same'); else if (hints) note(g.i < 2 ? 'Just remember this one' : isSame() ? 'It lands on the dashed square: press Same' : 'Not on the dashed square: do nothing'); else note(g.i < 2 ? 'Just remember this one' : 'Same square as two turns ago?');
+      later(() => c.forEach(x => x.classList.remove('lit')), hints ? 1500 : 750); later(step, hints ? 2900 : 2100);
+    };
+    g.same = () => { if (g.said || g.i < 2) return; g.said = true; const ok = isSame(); note(ok ? 'Yes, same' : 'No, different'); beep(ok ? 620 : 170); $('[data-p=same]', play).className = 'go ghost'; };
+    later(step, 1000);
+  };
+  g.begin = start; intro(false);
 }
 function runStroop() {
   const g = G, C = [['Red', '#ff5b4d'], ['Blue', '#6ea0ff'], ['Green', '#4fd68a'], ['Yellow', '#ffd84a']]; g.end = Date.now() + 45000; g.ok = 0; g.no = 0;
@@ -343,7 +385,7 @@ function go(a) {
   if (GAMES[k]) return startGame(k); startMath(k, id, +l || undefined);
 }
 const padHit = k => GAMES[G?.kind] ? G.key?.(k) : key(k);
-const act = p => ({ quit: close, ok: submit, skip: () => !G.wait && answer(false), cont, same: () => G.same?.() })[p]?.();
+const act = p => ({ quit: close, ok: submit, skip: () => !G.wait && answer(false), cont, same: () => G.same?.(), hints: () => G.begin?.(true), begin: () => G.begin?.(false) })[p]?.();
 document.addEventListener('pointerdown', e => { const b = e.target.closest('[data-k],[data-c],[data-ink]'); if (!b || !G || b.disabled || e.button) return; if (b.dataset.k) padHit(b.dataset.k); else if (b.dataset.c) G.cell?.(+b.dataset.c, b); else G.ink?.(+b.dataset.ink); });
 document.addEventListener('click', e => {
   if (e.detail && tabs.contains(e.target)) return; // touches on the tab bar are handled by the lens
@@ -351,6 +393,8 @@ document.addEventListener('click', e => {
   if (e.detail === 0 && G) { if (d.k) return padHit(d.k); if (d.c) return G.cell?.(+d.c, b); if (d.ink) return G.ink?.(+d.ink); } // keyboard and screen reader
   if (d.go) go(d.go); else if (d.p) act(d.p);
   else if (d.goal) { S.goal = +d.goal; const t = today(); if (t.b >= S.goal) t.g = 1; save(); draw(); }
+  else if (d.hour) { const h = +d.hour, t = P.t.includes(h) ? P.t.filter(x => x !== h) : [...P.t, h].sort((a, b) => a - b); if (t.length) { P.t = t; if (P.copied) P.redo = 1; keepP(); } redoRem(!t.length ? 'Keep at least one time.' : P.e ? 'Times changed. Copy the new code and replace the one on GitHub.' : ''); }
+  else if (d.rem) remind(d.rem);
   else if (d.snd) { S.snd = d.snd === '1'; save(); draw(); beep(620); }
   else if (d.bak) backup(d.bak, b);
 });
@@ -368,10 +412,10 @@ document.addEventListener('keydown', e => {
   if (G.kind === 'math') { if (e.key === 'Enter') { if (document.activeElement?.dataset.k || document.activeElement?.dataset.p === 'quit') document.activeElement.blur(); e.preventDefault(); return e.repeat ? 0 : G.fix ? cont() : submit(); } if (k && (/\d|del/.test(k) || k === G.q?.k)) { e.preventDefault(); const b = $(`[data-k="${/\d|del/.test(k) ? k : 'x'}"]`, play); b?.classList.add('hit'); setTimeout(() => b?.classList.remove('hit'), 90); key(k); } }
   else if (G.kind === 'seq' && k && /\d|del/.test(k)) { e.preventDefault(); G.key(k); }
   else if (G.kind === 'stroop' && /^[1-4]$/.test(e.key)) G.ink(e.key - 1);
-  else if (G.kind === 'nback' && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); if (!e.repeat) G.same(); }
+  else if (G.kind === 'nback' && (e.key === ' ' || e.key === 'Enter')) { if (!G.same) return; e.preventDefault(); if (!e.repeat) G.same(); }
 });
 addEventListener('hashchange', () => { if (!G) route(); });
-document.addEventListener('visibilitychange', () => { if (document.hidden) { clearTimeout(save.t); push(); } else if (!G) draw(); });
-route();
-if ('serviceWorker' in navigator && location.protocol === 'https:' && self === top) navigator.serviceWorker.register('sw.js').catch(() => {});
+document.addEventListener('visibilitychange', () => { if (document.hidden) { clearTimeout(save.t); push(); } else { tell(); if (!G) draw(); } });
+route(); tell(); navigator.clearAppBadge?.()?.catch(() => {});
+if ('serviceWorker' in navigator && isSecureContext && self === top) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
