@@ -191,7 +191,7 @@ function startMath(mode, id, lv) {
 }
 function setSeed(on) { RNG = on ? seeded(+dayKey().replace(/-/g, '')) : Math.random; }
 function pad() {
-  $('#pad').innerHTML = `<div class="keys">${[7, 8, 9, 4, 5, 6, 1, 2, 3].map(n => `<button data-k="${n}">${n}</button>`).join('')}<button data-k="x" id="kx"></button><button data-k="0">0</button><button data-k="del" aria-label="Delete">${svg(I.del, 26)}</button></div><div class="pair"><button class="go ghost" data-p="skip">I don’t know</button><button class="go" data-p="ok">Check</button></div><p class="kbd">On a keyboard: type the answer, Enter to check, Esc to quit</p>`;
+  $('#pad').innerHTML = `<div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button data-k="${n}">${n}</button>`).join('')}<button data-k="x" id="kx"></button><button data-k="0">0</button><button data-k="del" aria-label="Delete">${svg(I.del, 26)}</button></div><div class="pair"><button class="go ghost" data-p="skip">I don’t know</button><button class="go" data-p="ok">Check</button></div><p class="kbd">On a keyboard: type the answer, Enter to check, Esc to quit</p>`;
 }
 function tick() {
   const left = Math.max(0, G.end - Date.now()), rec = S.rec.sprint; $('.bar', play).style.setProperty('--w', left / 600 + '%');
@@ -279,7 +279,7 @@ function runSeq() {
     g.inp = ''; g.open = false; cnt(plural(g.life, 'life')); bar(0); $('#pad').innerHTML = '';
     $('#mid').innerHTML = `<p class="note">Memorise ${g.len} digits</p><div class="flash big num"></div>`;
     g.seq.forEach((d, i) => { later(() => { const f = $('.flash', play); f.textContent = d; restart(f); bar((i + 1) / g.len * 100); }, 700 + i * 900); later(() => $('.flash', play).textContent = '', 1450 + i * 900); });
-    later(() => { g.open = true; $('#mid').innerHTML = `<p class="note">Your turn, in order</p><div class="typed" id="typed">&nbsp;</div>`; $('#pad').innerHTML = `<div class="keys">${[7, 8, 9, 4, 5, 6, 1, 2, 3, 'x', 0, 'del'].map(n => n === 'x' ? '<button disabled></button>' : `<button data-k="${n}"${n === 'del' ? ' aria-label="Delete"' : ''}>${n === 'del' ? svg(I.del, 26) : n}</button>`).join('')}</div>`; }, 900 + g.len * 900);
+    later(() => { g.open = true; $('#mid').innerHTML = `<p class="note">Your turn, in order</p><div class="typed" id="typed">&nbsp;</div>`; $('#pad').innerHTML = `<div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 'x', 0, 'del'].map(n => n === 'x' ? '<button disabled></button>' : `<button data-k="${n}"${n === 'del' ? ' aria-label="Delete"' : ''}>${n === 'del' ? svg(I.del, 26) : n}</button>`).join('')}</div>`; }, 900 + g.len * 900);
   };
   g.key = k => {
     if (!g.open || k === 'x') return; if (k === 'del') g.inp = g.inp.slice(0, -1); else g.inp += k;
