@@ -1,12 +1,12 @@
 # Boulier
 
-Entraînement au calcul mental, à la mémoire et à l'attention, pensé pour l'iPhone et l'ordinateur.
+Mental math, memory and focus training, made for iPhone and computer. *Boulier* is French for abacus: every correct answer slides a bead.
 
-- `questions.js` : générateurs de questions (8 thèmes, 10 niveaux)
-- `app.js` : écrans, parties, jeux et sauvegarde
-- `style.css` : apparence
-- `sw.js`, `manifest.webmanifest` : installation sur l'écran d'accueil et mode hors ligne
+- `questions.js`: question generators (8 topics, 10 levels)
+- `app.js`: screens, rounds, games and saving
+- `style.css`: appearance
+- `sw.js`, `manifest.webmanifest`: home screen install and offline use
 
-Aucune étape de compilation : les fichiers sont servis tels quels. Pour essayer en local : `python3 -m http.server`, puis ouvrir `http://localhost:8000`.
+There is no build step: the files are served as they are. To try it locally, run `python3 -m http.server` and open `http://localhost:8000`.
 
-La progression reste dans le navigateur de l'appareil.
+Progress stays in the device's browser.
