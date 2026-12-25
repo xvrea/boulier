@@ -27,12 +27,12 @@ function english(e) {
 }
 function clean(s) { // anything coming from a save is checked again
   s = s && typeof s === 'object' ? s : {};
-  const o = { v: 1, xp: n0(s.xp, 0, 1e9, 0), goal: [20, 40, 60].includes(s.goal) ? s.goal : 40, snd: !!s.snd, tested: !!s.tested, sk: {}, days: {}, rec: {}, err: [], daily: { d: '', s: 0 }, tot: n0(s.tot, 0, 1e9, 0), at: n0(s.at, 0, 1e14, 0) };
+  const o = { v: 1, xp: n0(s.xp, 0, 1e9, 0), goal: [20, 40, 60].includes(s.goal) ? s.goal : 40, snd: !!s.snd, tested: !!s.tested, sk: {}, days: {}, rec: {}, err: [], daily: { d: '', s: 0, r: '', t: 0 }, tot: n0(s.tot, 0, 1e9, 0), at: n0(s.at, 0, 1e14, 0) };
   for (const k of SKILLS) { const x = s.sk?.[k.id] || {}; o.sk[k.id] = { l: Math.round(n0(x.l, 1, 10, 1)), m: n0(x.m, 0, 100, 0), n: n0(x.n, 0, 1e9, 0), ok: n0(x.ok, 0, 1e9, 0), t: n0(x.t, 0, 1e12, 0), last: n0(x.last, 0, 1e14, 0) }; }
   for (const [k, d] of Object.entries(s.days || {})) if (/^\d{4}-\d\d-\d\d$/.test(k)) o.days[k] = { b: n0(d?.b, 0, 1e6, 0), g: d?.g ? 1 : 0 };
   for (const k of ['sprint', 'seq', 'grid', 'nback', 'stroop', 'schulte']) if (Number.isFinite(s.rec?.[k])) o.rec[k] = s.rec[k];
   if (Array.isArray(s.err)) for (let e of s.err.slice(0, 80)) if (e && typeof (e = english(e)).q === 'string' && typeof e.a === 'string' && SKILLS.some(k => k.id === e.id)) o.err.push({ en: 1, q: e.q.slice(0, 60), a: e.a.slice(0, 20), h: String(e.h || '').slice(0, 200), n: e.n ? String(e.n).slice(0, 60) : '', k: ['-', '.', '/'].includes(e.k) ? e.k : '', s: e.s ? 1 : 0, id: e.id, l: Math.round(n0(e.l, 1, 10, 1)), box: Math.round(n0(e.box, 0, 4, 0)), due: /^\d{4}-\d\d-\d\d$/.test(e.due) ? e.due : dayKey() });
-  if (s.daily && /^\d{4}-\d\d-\d\d$/.test(s.daily.d)) o.daily = { d: s.daily.d, s: n0(s.daily.s, 0, 10, 0) };
+  if (s.daily && /^\d{4}-\d\d-\d\d$/.test(s.daily.d)) o.daily = { d: s.daily.d, s: n0(s.daily.s, 0, 10, 0), r: /^[01]{1,10}$/.test(s.daily.r) ? s.daily.r : '', t: n0(s.daily.t, 0, 6e5, 0) };
   return o;
 }
 let S; try { S = clean(JSON.parse(localStorage.getItem(KEY))); } catch { S = clean(); }
@@ -126,7 +126,7 @@ const screens = {
     return `<div class="field"><div class="stats num"><span>${svg(I.fire, 18)}${plural(st, 'day')}</span><span>Level ${L.l}</span><span>${L.xp} / ${L.need} XP</span></div>
     <div class="hero"><div><h1>${h}</h1><p>${p}</p>${S.tested || S.tot ? `<button class="cta" data-go="train:${k.id}"><span><b>${k.name}</b><small>Level ${x.l}: ${lvName(k.id, x.l)}</small></span><i>${svg(I.play)}</i></button>` : `<button class="cta" data-go="test"><span><b>Take the test</b><small>It sets the difficulty for you</small></span><i>${svg(I.play)}</i></button>`}</div>${abacus()}</div></div>
     <section><div class="head"><h2>Today</h2></div><div class="modes">
-    ${mode('daily', svg(I.cal), 'Daily challenge', dd ? 'Come back tomorrow for the next one' : '10 questions, one try', dd ? `${S.daily.s} / 10` : '', 'c')}
+    ${mode('daily', svg(I.cal), 'Daily challenge', dd ? 'Share your score. Next one tomorrow' : '10 questions, one try', dd ? `${S.daily.s} / 10` : '', 'c')}
     ${mode('sprint', svg(I.clock), '60-second sprint', 'Beat your own best', S.rec.sprint ? `Best ${S.rec.sprint}` : '')}
     ${mode('review', svg(I.redo), 'My mistakes', e ? 'Redo them until they stick' : 'Nothing to review right now', e || '')}
     ${mode(nextGame(), svg(I[GAMES[nextGame()].ic]), GAMES[nextGame()].name, 'A memory or focus break', '+5 beads')}</div></section>
@@ -147,15 +147,28 @@ const screens = {
     <div class="duo"><section><div class="head"><h2>Beads over 7 days</h2><span class="soft num">Goal ${S.goal}</span></div><div class="chart num">` + D.map(d => { const b = beadsOf(dayKey(d)), g = S.days[dayKey(d)]?.g; return `<div class="${g ? 'full' : b ? 'part' : ''}"><span>${b || ''}</span><i style="--v:${b / mx * 100}"></i><span class="soft">${d.toLocaleDateString('en-US', { weekday: 'short' }).replace('.', '')}</span></div>`; }).join('') + `</div>
     <div class="head" style="margin-top:34px"><h2>Personal bests</h2></div><div class="rows">${row('Sprint', 'Correct answers in 60 seconds', S.rec.sprint ?? '–')}${Object.entries(GAMES).map(([id, g]) => row(g.name, g.unit, S.rec[id] !== undefined ? g.fmt(S.rec[id]) : '–')).join('')}</div></section>
     <section><div class="head"><h2>By topic</h2></div><div class="rows">` + SKILLS.map(k => { const x = S.sk[k.id]; return row(k.name, x.n ? `${Math.round(x.ok / x.n * 100)}% correct, ${num(Math.round(x.t / x.n / 100) / 10)} s on average` : 'Not played yet', `Lv. ${x.l}`); }).join('') + `</div></section></div>
-    <section><div class="head"><h2>Settings</h2></div><div class="rows">
+    <section><div class="head"><h2 id="set">Settings</h2></div><div class="rows">
     <div class="row"><div><h3>Daily goal</h3><p>In beads, starting now</p></div><div class="seg">${[20, 40, 60].map(g => `<button data-goal="${g}" aria-pressed="${S.goal === g}">${g}</button>`).join('')}</div></div>
     <div class="row"><div><h3>Sounds</h3><p>A short sound on every answer</p></div><div class="seg"><button data-snd="0" aria-pressed="${!S.snd}">Off</button><button data-snd="1" aria-pressed="${S.snd}">On</button></div></div>
-    <div class="row" style="grid-template-columns:1fr" id="rem">${reminders()}</div>
+    ${P.own || P.e || P.copied ? `<div class="row" style="grid-template-columns:1fr" id="rem">${reminders()}</div>` : ''}
     <div class="row" style="grid-template-columns:1fr"><div><h3>Backup</h3><p>Copy this code to keep your progress or move it to another device. To get it back, paste your code here and press Restore.</p><textarea id="bak" aria-label="Backup code" spellcheck="false" autocapitalize="off"></textarea><div class="pair"><button class="go main" data-bak="copy">Copy my code</button><button class="go quiet" data-bak="load">Restore</button></div><p id="bakmsg" role="status" style="margin-top:8px"></p></div></div>
     <div class="row"><div><h3>Erase everything</h3><p>Resets the app</p></div><button class="go quiet" style="margin:0" data-bak="wipe">Erase</button></div></div></section>`;
   }
 };
+/* ---------- Sharing ---------- */
+const SITE = 'https://xvrea.github.io/boulier/';
+function shareText() {
+  const d = S.daily, secs = Math.round(d.t / 1000), time = secs < 60 ? `${secs} s` : `${Math.floor(secs / 60)} min ${secs % 60} s`;
+  return `Boulier daily challenge, ${new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}\n${d.s}/10${d.r && d.r.length === 10 ? ` in ${time}` : ''}\n${d.r ? [...d.r.padEnd(10, '0')].map(c => c === '1' ? '🟠' : '⚪').join('') + '\n' : ''}Same 10 questions for everyone today. Can you beat me?`;
+}
+async function share() {
+  const text = shareText(), say = m => { const b = G ? $('[data-p=share]', play) : $('[data-go=daily] p'); if (b) b.textContent = m; };
+  if (navigator.share && self === top) { try { return await navigator.share({ text, url: SITE }); } catch (e) { if (e.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(text + '\n' + SITE); say('Score copied, paste it to a friend'); } catch { say('Sharing isn’t available here'); }
+}
+
 /* ---------- Reminders ---------- */
+// They run on the site owner's GitHub, so friends don't see them. The owner taps the Settings title five times to show them.
 // The phone makes its own sender key. The code (address + key + hours) goes into the repository's secrets, never into the page or the backup.
 const PKEY = 'boulierPush', HOURS = [9, 12, 17, 20], b64u = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 let P; try { P = JSON.parse(localStorage.getItem(PKEY)); } catch {} P = P && typeof P === 'object' ? P : {}; P.t = Array.isArray(P.t) ? P.t.filter(h => HOURS.includes(h)) : [12, 20];
@@ -261,7 +274,7 @@ function answer(ok) {
   const e = S.err.find(e => e.q === q.q && e.id === q.id);
   if (!ok && g.mode !== 'test') { if (e) { e.box = 0; e.due = dayKey(); } else if (S.err.length < 80) S.err.push({ en: 1, q: q.q, a: q.a, h: q.h, n: q.n || '', k: q.k || '', s: q.s ? 1 : 0, id: q.id, l: q.l, box: 0, due: dayKey() }); }
   else if (ok && e && g.mode === 'review') { if (e.box >= 3) S.err.splice(S.err.indexOf(e), 1); else { e.due = dayKey(shift([1, 3, 7][e.box])); e.box++; } }
-  if (g.mode === 'daily') S.daily = { d: dayKey(), s: g.ok };
+  if (g.mode === 'daily') S.daily = { d: dayKey(), s: g.ok, r: g.log.map(l => +l.ok).join(''), t: g.log.reduce((a, l) => a + l.ms, 0) };
   save(); g.i++;
   typed(ok ? 'ok' : 'no'); beep(ok ? 520 + Math.min(g.combo, 10) * 45 : 170, ok ? .09 : .18);
   if (ok) return later(next, 190);
@@ -281,7 +294,7 @@ function end(title, text, facts, res, miss, again) {
   const g = G, L = level().l; g.kind = 'end'; timers.forEach(t => { clearTimeout(t); clearInterval(t); });
   const plus = [g.goal && `Abacus full: ${plural(streak(), 'day')} in a row.`, L > g.lv0 && `You reached level ${L}.`].filter(Boolean).join(' ');
   play.innerHTML = `<div class="stage"><div class="mid">${res ? `<div class="result">${res.map((o, i) => `<i class="${o ? 'on' : ''}" style="--i:${i}"></i>`).join('')}</div>` : ''}<h1 class="end num" tabindex="-1">${title}</h1><p>${text}</p>${plus ? `<p><b>${plus}</b></p>` : ''}<div class="facts num">${facts.map(f => `<div><b>${f[0]}</b>${f[1]}</div>`).join('')}</div>
-  ${miss?.length ? `<div class="miss"><h3>Worth remembering</h3><ul class="num">${miss.slice(0, 5).map(m => `<li><span>${esc(m.q.q)}</span><b>${esc(sg0(m.q.a))}</b></li>`).join('')}</ul></div>` : ''}</div>${again ? `<button class="go" data-go="${again}">Play again</button>` : ''}<button class="go ${again ? 'ghost' : ''}" data-p="quit">Done</button></div>`;
+  ${miss?.length ? `<div class="miss"><h3>Worth remembering</h3><ul class="num">${miss.slice(0, 5).map(m => `<li><span>${esc(m.q.q)}</span><b>${esc(sg0(m.q.a))}</b></li>`).join('')}</ul></div>` : ''}</div>${again ? `<button class="go" data-go="${again}">Play again</button>` : ''}${g.mode === 'daily' ? '<button class="go" data-p="share">Share my score</button>' : ''}<button class="go ${again || g.mode === 'daily' ? 'ghost' : ''}" data-p="quit">Done</button></div>`;
   play.scrollTop = 0; $('.end', play).focus({ preventScroll: true }); beep(660, .2);
 }
 
@@ -381,13 +394,16 @@ function runSchulte() {
 /* ---------- Controls ---------- */
 function go(a) {
   const [k, id, l] = a.split(':');
+  if (k === 'daily' && S.daily.d === dayKey()) return share();
   if (k === 'tab') return show(id); if (k === 'lesson') return show('maths', id);
   if (GAMES[k]) return startGame(k); startMath(k, id, +l || undefined);
 }
 const padHit = k => GAMES[G?.kind] ? G.key?.(k) : key(k);
-const act = p => ({ quit: close, ok: submit, skip: () => !G.wait && answer(false), cont, same: () => G.same?.(), hints: () => G.begin?.(true), begin: () => G.begin?.(false) })[p]?.();
+const act = p => ({ quit: close, ok: submit, skip: () => !G.wait && answer(false), cont, share, same: () => G.same?.(), hints: () => G.begin?.(true), begin: () => G.begin?.(false) })[p]?.();
 document.addEventListener('pointerdown', e => { const b = e.target.closest('[data-k],[data-c],[data-ink]'); if (!b || !G || b.disabled || e.button) return; if (b.dataset.k) padHit(b.dataset.k); else if (b.dataset.c) G.cell?.(+b.dataset.c, b); else G.ink?.(+b.dataset.ink); });
+let taps = 0, tapT;
 document.addEventListener('click', e => {
+  if (e.target.id === 'set') { clearTimeout(tapT); tapT = setTimeout(() => taps = 0, 1500); if (++taps === 5) { taps = 0; P.own = 1; keepP(); draw(); } return; }
   if (e.detail && tabs.contains(e.target)) return; // touches on the tab bar are handled by the lens
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   if (e.detail === 0 && G) { if (d.k) return padHit(d.k); if (d.c) return G.cell?.(+d.c, b); if (d.ink) return G.ink?.(+d.ink); } // keyboard and screen reader
