@@ -68,6 +68,49 @@ let actx; function beep(f, d = .09) { if (!S.snd) return; try { actx ||= new (wi
 /* ---------- Screens ---------- */
 let view = 'home', sub = null;
 const TABS = [['home', 'Home', 'home'], ['maths', 'Maths', 'math'], ['brain', 'Brain', 'brain'], ['progress', 'Progress', 'prog']];
+const face = ([, n, ic]) => `${svg(I[ic])}<span>${n}</span>`;
+tabs.innerHTML = `<div class="row4">${TABS.map(t => `<button data-go="tab:${t[0]}">${face(t)}</button>`).join('')}</div><div class="lens" aria-hidden="true"><div class="row4">${TABS.map(t => `<span>${face(t)}</span>`).join('')}</div></div>`;
+const tabRow = tabs.firstElementChild, lensEl = tabs.lastElementChild;
+// The glass lens: it springs between tabs, follows a dragging finger, stretches with speed
+// and shows its own enlarged copy of the icons under it.
+const lens = (() => {
+  const still = matchMedia('(prefers-reduced-motion:reduce)');
+  let x = 0, v = 0, aim = 0, lift = 0, lv = 0, held = false, idx = 0, raf = 0, last = 0, from = null;
+  const w = () => tabRow.clientWidth / TABS.length, lim = () => w() * (TABS.length - 1);
+  const near = p => Math.max(0, Math.min(TABS.length - 1, Math.round(p / w())));
+  const paint = () => {
+    const st = Math.min(.22, Math.abs(v) / 5200), k = 1 + lift * .24, out = x < 0 ? x : x > lim() ? x - lim() : 0;
+    lensEl.style.transform = `translate3d(${x.toFixed(2)}px,0,0) scale(${(k + st).toFixed(4)},${(k - st * .55).toFixed(4)})`;
+    lensEl.firstElementChild.style.transform = `translate3d(${(-x).toFixed(2)}px,0,0)`;
+    lensEl.style.setProperty('--lift', Math.max(0, Math.min(1, lift)).toFixed(3));
+    const g = w() * (k + st - 1) / 2; tabRow.style.setProperty('--a', (x - g).toFixed(1) + 'px'); tabRow.style.setProperty('--b', (x + w() + g).toFixed(1) + 'px');
+    tabs.style.setProperty('--pull', (out * .5).toFixed(2) + 'px'); tabs.style.setProperty('--press', (1 + lift * .025).toFixed(4));
+  };
+  const step = t => {
+    let dt = Math.min(.04, (t - last) / 1000 || .016); last = t;
+    const K = held ? 900 : 330, C = held ? 52 : 25;
+    for (; dt > 0; dt -= .004) { const h = Math.min(.004, dt); v += ((aim - x) * K - v * C) * h; x += v * h; lv += (((held ? 1 : 0) - lift) * 420 - lv * 27) * h; lift += lv * h; }
+    if (!held && Math.abs(aim - x) < .1 && Math.abs(v) < 2 && Math.abs(lift) < .002 && Math.abs(lv) < .02) { x = aim; v = lift = lv = 0; raf = 0; return paint(); }
+    paint(); raf = requestAnimationFrame(step);
+  };
+  const run = () => { if (still.matches) { x = aim; v = lv = 0; lift = 0; return paint(); } if (!raf) { last = performance.now(); raf = requestAnimationFrame(step); } };
+  const snap = () => { cancelAnimationFrame(raf); raf = 0; held = false; from = null; aim = x = idx * w(); v = lift = lv = 0; lensEl.style.width = w() + 'px'; lensEl.firstElementChild.style.width = tabRow.clientWidth + 'px'; paint(); };
+  const place = e => { const b = tabs.getBoundingClientRect(), p = e.clientX - b.left - tabRow.offsetLeft - w() / 2, m = lim(); const soft = d => 9 * (1 - Math.exp(-d / 60)); aim = p < 0 ? -soft(-p) : p > m ? m + soft(p - m) : p; };
+  tabs.addEventListener('pointerdown', e => { if (e.button || from !== null) return; from = e.pointerId; held = true; try { tabs.setPointerCapture(from); } catch {} place(e); run(); });
+  tabs.addEventListener('pointermove', e => { if (e.pointerId === from) { place(e); run(); } });
+  const drop = ok => e => {
+    if (e.pointerId !== from) return; from = null; held = false;
+    const i = ok ? near(aim) : idx; idx = i; aim = i * w(); run();
+    if (ok && (TABS[i][0] !== view || sub)) show(TABS[i][0]); else if (ok) scrollTo({ top: 0, behavior: 'smooth' });
+  };
+  tabs.addEventListener('pointerup', drop(true)); tabs.addEventListener('pointercancel', drop(false));
+  new ResizeObserver(snap).observe(tabRow); document.fonts?.ready.then(() => { if (!raf) snap(); });
+  return { to(i) { idx = i; if (held) return; aim = i * w(); run(); } };
+})();
+// Recent iOS versions lay out installed web apps a status bar too short: measure what is missing at the bottom.
+const probe = document.createElement('div'); probe.style.cssText = 'position:fixed;inset:0;visibility:hidden;pointer-events:none'; document.body.append(probe);
+function fit() { let g = 0; if (navigator.standalone) { const H = innerWidth > innerHeight ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height); g = H - probe.getBoundingClientRect().height; if (g < 1 || g > 120) g = 0; } document.documentElement.style.setProperty('--gap', g + 'px'); }
+new ResizeObserver(fit).observe(probe); fit();
 function abacus() {
   const b = beadsOf(dayKey()), rods = S.goal / 10, C = ['#ff7253', '#fff', '#ffb3a1', '#8fe0ff', '#ff7253', '#fff'];
   return `<div class="abacus" role="img" aria-label="Today’s abacus: ${Math.min(b, S.goal)} of ${S.goal} beads">` + Array.from({ length: rods }, (_, y) => `<div class="rod" style="--c:${C[y]}${rods > 4 ? ';--h:32px' : ''}">` + Array.from({ length: 10 }, (_, i) => { const on = y * 10 + i < b; return `<i class="bead${on ? ' on' : ''}" style="--x:${(on ? i : i + 3) * 100}%"></i>`; }).join('') + '</div>').join('') + '</div>';
@@ -121,9 +164,10 @@ function lesson(id) {
 }
 function draw() {
   app.innerHTML = screens[view]();
-  tabs.innerHTML = TABS.map(([id, n, ic]) => `<button data-go="tab:${id}"${id === view ? ' aria-current="page"' : ''}>${svg(I[ic])}<span>${n}</span></button>`).join('');
+  tabRow.querySelectorAll('button').forEach((b, i) => TABS[i][0] === view ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+  lens.to(TABS.findIndex(t => t[0] === view));
 }
-function show(v, s = null) { view = v; sub = s; draw(); app.style.animation = 'none'; app.offsetWidth; app.style.animation = ''; scrollTo(0, 0); const h = '#' + (s ? 'maths-' + s : v); if (location.hash !== h) try { history.replaceState(null, '', h); } catch {} }
+function show(v, s = null) { const at = k => TABS.findIndex(t => t[0] === k), d = at(v) - at(view); app.style.setProperty('--dx', (s ? 1 : Math.sign(d)) * 26 + 'px'); view = v; sub = s; draw(); app.style.animation = 'none'; app.offsetWidth; app.style.animation = ''; scrollTo(0, 0); const h = '#' + (s ? 'maths-' + s : v); if (location.hash !== h) try { history.replaceState(null, '', h); } catch {} }
 function route() { const [v, s] = location.hash.slice(1).split('-'); show(screens[v] ? v : 'home', v === 'maths' && skill(s) ? s : null); }
 
 /* ---------- Maths round ---------- */
@@ -302,6 +346,7 @@ const padHit = k => GAMES[G?.kind] ? G.key?.(k) : key(k);
 const act = p => ({ quit: close, ok: submit, skip: () => !G.wait && answer(false), cont, same: () => G.same?.() })[p]?.();
 document.addEventListener('pointerdown', e => { const b = e.target.closest('[data-k],[data-c],[data-ink]'); if (!b || !G || b.disabled || e.button) return; if (b.dataset.k) padHit(b.dataset.k); else if (b.dataset.c) G.cell?.(+b.dataset.c, b); else G.ink?.(+b.dataset.ink); });
 document.addEventListener('click', e => {
+  if (e.detail && tabs.contains(e.target)) return; // touches on the tab bar are handled by the lens
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   if (e.detail === 0 && G) { if (d.k) return padHit(d.k); if (d.c) return G.cell?.(+d.c, b); if (d.ink) return G.ink?.(+d.ink); } // keyboard and screen reader
   if (d.go) go(d.go); else if (d.p) act(d.p);
