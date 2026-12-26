@@ -3,6 +3,7 @@
 Mental math, memory and focus training, made for iPhone and computer. *Boulier* is French for abacus: every correct answer slides a bead.
 
 - `questions.js`: question generators (8 topics, 10 levels)
+- `study.js`: sheets to learn by heart, and their quizzes
 - `app.js`: screens, rounds, games and saving
 - `style.css`: appearance
 - `sw.js`, `manifest.webmanifest`: home screen install and offline use

@@ -9,7 +9,7 @@ const I = {
   math: '<path d="M4 7.5h7M7.5 4v7M14 7.5h6M4.8 14.8l5 5M9.8 14.8l-5 5M14 15.5h6M14 19h6"/>',
   brain: '<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2" fill="currentColor"/><rect x="4" y="13" width="7" height="7" rx="2" fill="currentColor"/><rect x="13" y="13" width="7" height="7" rx="2"/>',
   prog: '<path d="M5 20v-6M12 20V9M19 20V4"/>', play: '<path d="M8 5l11 7-11 7z" fill="currentColor"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>', del: '<path d="M9 5h11v14H9l-6-7zM12.5 9.5l5 5M17.5 9.5l-5 5"/>',
-  fire: '<path d="M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3 1.5-2 .5-6 2-9.5z" fill="currentColor"/>', clock: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/>', cal: '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8 3v4M16 3v4"/>', redo: '<path d="M4 12a8 8 0 1 1 2.5 5.8M4 19v-5h5"/>', back: '<path d="M14 6l-6 6 6 6"/>',
+  fire: '<path d="M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3 1.5-2 .5-6 2-9.5z" fill="currentColor"/>', clock: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/>', cal: '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8 3v4M16 3v4"/>', check: '<path d="M5 12.5l4.5 4.5L19 7.5" stroke-width="3"/>', book: '<path d="M12 6c-2-1.5-5-2-8-1.5V18c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V4.5C17 4 14 4.5 12 6zM12 6v13.5"/>', redo: '<path d="M4 12a8 8 0 1 1 2.5 5.8M4 19v-5h5"/>', back: '<path d="M14 6l-6 6 6 6"/>',
   seq: '<path d="M4 12h.01M9.3 12h.01M14.6 12h.01M20 12h.01" stroke-width="4.5"/>', two: '<path d="M7 8a5 5 0 1 1 5 5H4M7 10l-3 3 3 3"/>', drop: '<path d="M12 3s6.5 7 6.5 11.5a6.5 6.5 0 0 1-13 0C5.5 10 12 3 12 3z" fill="currentColor"/>', eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8" fill="currentColor"/>'
 };
 
@@ -27,12 +27,15 @@ function english(e) {
 }
 function clean(s) { // anything coming from a save is checked again
   s = s && typeof s === 'object' ? s : {};
-  const o = { v: 1, xp: n0(s.xp, 0, 1e9, 0), goal: [20, 40, 60].includes(s.goal) ? s.goal : 40, snd: !!s.snd, tested: !!s.tested, sk: {}, days: {}, rec: {}, err: [], daily: { d: '', s: 0, r: '', t: 0 }, tot: n0(s.tot, 0, 1e9, 0), at: n0(s.at, 0, 1e14, 0) };
+  const o = { v: 1, xp: n0(s.xp, 0, 1e9, 0), goal: [20, 40, 60].includes(s.goal) ? s.goal : 40, snd: !!s.snd, tested: !!s.tested, sk: {}, days: {}, rec: {}, err: [], daily: { d: '', s: 0, r: '', t: 0 }, study: {}, quest: { d: '', ids: [], done: [], bonus: 0 }, tot: n0(s.tot, 0, 1e9, 0), at: n0(s.at, 0, 1e14, 0) };
   for (const k of SKILLS) { const x = s.sk?.[k.id] || {}; o.sk[k.id] = { l: Math.round(n0(x.l, 1, 10, 1)), m: n0(x.m, 0, 100, 0), n: n0(x.n, 0, 1e9, 0), ok: n0(x.ok, 0, 1e9, 0), t: n0(x.t, 0, 1e12, 0), last: n0(x.last, 0, 1e14, 0) }; }
   for (const [k, d] of Object.entries(s.days || {})) if (/^\d{4}-\d\d-\d\d$/.test(k)) o.days[k] = { b: n0(d?.b, 0, 1e6, 0), g: d?.g ? 1 : 0 };
   for (const k of ['sprint', 'seq', 'grid', 'nback', 'stroop', 'schulte']) if (Number.isFinite(s.rec?.[k])) o.rec[k] = s.rec[k];
   if (Array.isArray(s.err)) for (let e of s.err.slice(0, 80)) if (e && typeof (e = english(e)).q === 'string' && typeof e.a === 'string' && SKILLS.some(k => k.id === e.id)) o.err.push({ en: 1, q: e.q.slice(0, 60), a: e.a.slice(0, 20), h: String(e.h || '').slice(0, 200), n: e.n ? String(e.n).slice(0, 60) : '', k: ['-', '.', '/'].includes(e.k) ? e.k : '', s: e.s ? 1 : 0, id: e.id, l: Math.round(n0(e.l, 1, 10, 1)), box: Math.round(n0(e.box, 0, 4, 0)), due: /^\d{4}-\d\d-\d\d$/.test(e.due) ? e.due : dayKey() });
   if (s.daily && /^\d{4}-\d\d-\d\d$/.test(s.daily.d)) o.daily = { d: s.daily.d, s: n0(s.daily.s, 0, 10, 0), r: /^[01]{1,10}$/.test(s.daily.r) ? s.daily.r : '', t: n0(s.daily.t, 0, 6e5, 0) };
+  for (const [k, v] of Object.entries(s.study || {})) if (isSheetKey(k)) o.study[k] = Math.round(n0(v, 0, 100, 0));
+  const real = k => typeof k === 'string' && (['daily', 'seq', 'grid', 'nback', 'stroop', 'schulte'].includes(k) || (k.startsWith('sheet:') && isSheetKey(k.slice(6))) || SKILLS.some(x => k === 'train:' + x.id));
+  if (s.quest && /^\d{4}-\d\d-\d\d$/.test(s.quest.d) && Array.isArray(s.quest.ids) && s.quest.ids.length === 5 && s.quest.ids.every(real)) o.quest = { d: s.quest.d, ids: [...s.quest.ids], done: s.quest.ids.filter(k => Array.isArray(s.quest.done) && s.quest.done.includes(k)), bonus: s.quest.bonus ? 1 : 0 };
   return o;
 }
 let S; try { S = clean(JSON.parse(localStorage.getItem(KEY))); } catch { S = clean(); }
@@ -63,6 +66,29 @@ const skill = id => SKILLS.find(s => s.id === id);
 const nextSkill = () => [...SKILLS].sort((a, b) => { const x = S.sk[a.id], y = S.sk[b.id]; return x.l - y.l || y.m - x.m || x.last - y.last; })[0];
 const lvName = (id, l) => skill(id).lv[l - 1][0];
 const plural = (n, w) => `${n} ${n === 1 ? w : w === 'life' ? 'lives' : w + 's'}`;
+// Five quests a day, a bit of everything: the shared challenge, something to learn by heart, the weakest topic, a memory game, a focus game.
+function quests() {
+  if (S.quest.d !== dayKey()) {
+    const n = Math.floor(shift(0) / 864e5), low = a => { const m = a.reduce((m, k) => (S.study[k] || 0) < (S.study[m] || 0) ? k : m); return S.study[m] === 100 ? a[n % a.length] : m; };
+    S.quest = { d: dayKey(), done: [], bonus: 0, ids: ['daily', 'sheet:' + (n % 4 === 3 ? low(['sq', 'parts', 'cube']) : low([2, 5, 10, 3, 4, 9, 6, 8, 7, 11, 12].map(t => 't' + t))), 'train:' + nextSkill().id, ['seq', 'grid', 'nback'][n % 3], ['stroop', 'schulte'][n % 2]] };
+    try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {}
+  }
+  return S.quest.ids;
+}
+const questDone = k => S.quest.done.includes(k) || (k === 'daily' && S.daily.d === dayKey());
+const nextQuest = () => quests().find(k => !questDone(k));
+function questInfo(k) {
+  const [a, b] = k.split(':');
+  if (k === 'daily') return ['Daily challenge', '10 questions, all 8 topics', svg(I.cal), 'c'];
+  if (a === 'sheet') return [sheetName(b), 'Learn it, then take the quiz', svg(I.book), ''];
+  if (a === 'train') return [skill(b).name, 'The topic you need most', skill(b).sym, ''];
+  return [GAMES[k].name, GAMES[k].focus ? 'Focus' : 'Memory', svg(I[GAMES[k].ic]), 'c'];
+}
+function finishQuest(k) {
+  if (!quests().includes(k)) return; if (!S.quest.done.includes(k)) S.quest.done.push(k); G.wasQuest = true;
+  const n = S.quest.ids.filter(questDone).length; G.quest = n < 5 ? `Quest ${n} of 5 done.` : 'All 5 quests done.';
+  if (n === 5 && !S.quest.bonus) { S.quest.bonus = 1; S.xp += 100; G.quest = 'All 5 quests done: +100 XP.'; }
+}
 function beads(n) { const d = today(); d.b += n; S.tot += n; if (!d.g && d.b >= S.goal) { d.g = 1; G && (G.goal = true); } }
 
 let actx; function beep(f, d = .09) { if (!S.snd) return; try { actx ||= new (window.AudioContext || webkitAudioContext)(); const o = actx.createOscillator(), g = actx.createGain(); o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(.16, actx.currentTime); g.gain.exponentialRampToValueAtTime(.001, actx.currentTime + d); o.connect(g).connect(actx.destination); o.start(); o.stop(actx.currentTime + d); } catch {} }
@@ -120,21 +146,26 @@ function abacus() {
 const mode = (act, ic, t, d, e = '', cls = '', bar) => `<button class="mode" data-go="${act}"><span class="ic ${cls}">${ic}</span><span><h3>${t}</h3><p>${d}</p>${bar === undefined ? '' : `<div class="bar" style="--w:${bar}%"><i></i></div>`}</span><em>${e}</em></button>`;
 const screens = {
   home() {
-    const b = beadsOf(dayKey()), left = S.goal - b, st = streak(), k = nextSkill(), x = S.sk[k.id], L = level(), e = due().length, dd = S.daily.d === dayKey();
+    const b = beadsOf(dayKey()), left = S.goal - b, st = streak(), k = nextSkill(), x = S.sk[k.id], L = level(), e = due().length;
     const h = !S.tested && !S.tot ? 'Find your level' : left <= 0 ? 'Abacus full' : b ? `${plural(left, 'bead')} to go` : `${S.goal} beads to slide`;
     const p = !S.tested && !S.tot ? '24 questions, about 3 minutes. Every correct answer slides a bead.' : left <= 0 ? 'Today’s goal is done. Anything more is a bonus.' : st ? `Fill it today to make it ${plural(st + 1, 'day')} in a row.` : 'Every correct answer slides a bead. Fill the abacus to start a streak.';
+    const Q = quests(), nq = nextQuest(), done = Q.filter(questDone).length, fresh = !S.tested && !S.tot;
+    const cta = (go, t, d) => `<button class="cta" data-go="${go}"><span><b>${t}</b><small>${d}</small></span><i>${svg(I.play)}</i></button>`;
     return `<div class="field"><div class="stats num"><span>${svg(I.fire, 18)}${plural(st, 'day')}</span><span>Level ${L.l}</span><span>${L.xp} / ${L.need} XP</span></div>
-    <div class="hero"><div><h1>${h}</h1><p>${p}</p>${S.tested || S.tot ? `<button class="cta" data-go="train:${k.id}"><span><b>${k.name}</b><small>Level ${x.l}: ${lvName(k.id, x.l)}</small></span><i>${svg(I.play)}</i></button>` : `<button class="cta" data-go="test"><span><b>Take the test</b><small>It sets the difficulty for you</small></span><i>${svg(I.play)}</i></button>`}</div>${abacus()}</div></div>
-    <section><div class="head"><h2>Today</h2></div><div class="modes">
-    ${mode('daily', svg(I.cal), 'Daily challenge', dd ? 'Share your score. Next one tomorrow' : '10 questions, one try', dd ? `${S.daily.s} / 10` : '', 'c')}
+    <div class="hero"><div><h1>${h}</h1><p>${p}</p>${fresh ? cta('test', 'Take the test', 'It sets the difficulty for you') : nq ? cta(nq, questInfo(nq)[0], `Quest ${done + 1} of 5`) : cta('train:' + k.id, k.name, `Level ${x.l}: ${lvName(k.id, x.l)}`)}</div>${abacus()}</div></div>
+    <section><div class="head"><h2>Daily quests</h2><span class="soft num">${done} of 5</span></div><div class="modes quests">
+    ${Q.map(k => { const [t, d, ic, c] = questInfo(k), ok = questDone(k); return mode(k, ok ? svg(I.check) : ic, t, !ok ? d : k === 'daily' ? 'Share your score' : 'Done', ok && k === 'daily' ? `${S.daily.s} / 10` : '', ok ? 'ok' : c); }).join('')}</div></section>
+    <section><div class="head"><h2>Anytime</h2></div><div class="modes">
     ${mode('sprint', svg(I.clock), '60-second sprint', 'Beat your own best', S.rec.sprint ? `Best ${S.rec.sprint}` : '')}
-    ${mode('review', svg(I.redo), 'My mistakes', e ? 'Redo them until they stick' : 'Nothing to review right now', e || '')}
-    ${mode(nextGame(), svg(I[GAMES[nextGame()].ic]), GAMES[nextGame()].name, 'A memory or focus break', '+5 beads')}</div></section>
+    ${mode('review', svg(I.redo), 'My mistakes', e ? 'Redo them until they stick' : 'Nothing to review right now', e || '')}</div></section>
     <section><div class="head"><h2>Your week</h2></div>${week()}</section>`;
   },
   maths() {
-    if (sub) return lesson(sub);
-    return `<div class="page"><h1>Maths</h1><p>Ten levels per topic. The bar rises with every correct answer, and faster if you’re quick.</p></div><section><div class="modes">` + SKILLS.map(k => { const x = S.sk[k.id]; return mode('lesson:' + k.id, k.sym, k.name, lvName(k.id, x.l), `Lv. ${x.l}`, '', x.m); }).join('') + `</div></section>` + (S.tested ? `<section><button class="go quiet" data-go="test">Retake the level test</button></section>` : `<section><button class="go main" data-go="test">Take the level test</button></section>`);
+    if (skill(sub)) return lesson(sub);
+    if (SHEETS[sub]) return sheet(sub);
+    const top = t => `<div class="page"><h1>Maths</h1><div class="seg wide"><button data-go="tab:maths" aria-pressed="${t}">Practise</button><button data-go="sheets" aria-pressed="${!t}">Study</button></div>`;
+    if (sub === 'study') return top(false) + '<p>Things worth knowing by heart. Read a sheet, hide the answers, then take the quiz.</p></div><section><div class="modes">' + Object.entries(SHEETS).map(([id, h]) => { const p = known(h.keys); return mode('page:' + id, h.sym, h.name, h.desc, h.keys.length && p ? p + '%' : '', '', h.keys.length ? p : undefined); }).join('') + '</div></section>';
+    return top(true) + `<p>Ten levels per topic. The bar rises with every correct answer, and faster if you’re quick.</p></div><section><div class="modes">` + SKILLS.map(k => { const x = S.sk[k.id]; return mode('lesson:' + k.id, k.sym, k.name, lvName(k.id, x.l), `Lv. ${x.l}`, '', x.m); }).join('') + `</div></section>` + (S.tested ? `<section><button class="go quiet" data-go="test">Retake the level test</button></section>` : `<section><button class="go main" data-go="test">Take the level test</button></section>`);
   },
   brain() {
     return `<div class="page"><h1>Brain</h1><p>Short memory and attention games. Each one adds 5 beads to your abacus.</p></div><section><div class="modes">` + Object.entries(GAMES).map(([id, g]) => mode(id, svg(I[g.ic]), g.name, g.desc, S.rec[id] !== undefined ? g.fmt(S.rec[id]) : '', g.focus ? 'c' : '')).join('') + '</div></section>';
@@ -200,9 +231,23 @@ function week() {
   const mon = -((new Date().getDay() + 6) % 7);
   return '<div class="week">' + ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((n, i) => { const k = dayKey(shift(mon + i)), g = S.days[k]?.g; return `<div class="${g ? 'full ' : ''}${mon + i === 0 ? 'today' : ''}" style="--p:${g ? 100 : Math.min(99, beadsOf(k) / S.goal * 100)}"><i></i>${n}</div>`; }).join('') + '</div>';
 }
+const known = keys => keys.length ? Math.round(keys.reduce((a, k) => a + (S.study[k] || 0), 0) / keys.length) : 0;
+let tbl = 0, hide = false;
+const fact = ([q, a]) => `<li><span>${q}</span>${hide ? `<button class="ans" data-rev="${a}" aria-label="Show the answer">?</button>` : `<b class="ans">${a}</b>`}</li>`;
+function sheet(id) {
+  const h = SHEETS[id]; if (!tbl) tbl = +(TABLES.map(t => 't' + t).find(k => (S.study[k] || 0) < 100) || 't7').slice(1);
+  const key = id !== 'tables' ? h.keys[0] : tbl === 'all' ? 'tall' : 't' + tbl, best = S.study[key], tip = id === 'tables' ? TIPS[tbl] : h.tip;
+  const back = `<div class="page"><button class="back" data-go="sheets">${svg(I.back)}All sheets</button><h1>${h.name}</h1>`;
+  if (h.rules) return back + '</div>' + h.rules.map(([t, l]) => `<section><h2>${t}</h2><ul class="tips">${l.map(x => `<li><h3>${x[0]}</h3><p>${x[1]}</p></li>`).join('')}</ul></section>`).join('');
+  const picker = id !== 'tables' ? '' : `<div class="pick" role="group" aria-label="Choose a table">${[...TABLES, 'all'].map(t => { const v = S.study[t === 'all' ? 'tall' : 't' + t] || 0; return `<button data-tbl="${t}" aria-pressed="${t === tbl}" class="${v === 100 ? 'full' : ''}">${t === 'all' ? 'All' : t}</button>`; }).join('')}</div>`;
+  const body = key === 'tall' ? `<table class="grid12 num"><tr><th>×</th>${TABLES.map(t => `<th scope="col">${t}</th>`).join('')}</tr>${TABLES.map(a => `<tr><th scope="row">${a}</th>${TABLES.map(b => `<td class="${a === b ? 'sq' : ''}">${a * b}</td>`).join('')}</tr>`).join('')}</table>`
+    : (id === 'tables' ? [['', seq(1, 12).map(n => [`${tbl} × ${n}`, String(tbl * n)])]] : h.groups).map(([t, l]) => `${t && h.groups.length > 1 ? `<h2>${t}</h2>` : ''}<ul class="facts2 num" style="--r:${Math.ceil(l.length / 2)}">${l.map(fact).join('')}</ul>`).join('');
+  return back + `${picker}<p>${best ? `Best quiz: ${best}%` : 'No quiz taken yet'}</p></div><section class="study">${key === 'tall' ? '' : `<button class="go quiet" data-hide>${hide ? 'Show the answers' : 'Hide the answers'}</button>`}${body}<button class="go main" data-go="study:${key}">Take the quiz</button>${tip ? `<ul class="tips"><li><h3>${tip[0]}</h3><p>${tip[1]}</p></li></ul>` : ''}</section>`;
+}
+const SHEET_FOR = { mul: 'tables', div: 'tables', pow: 'squares', pct: 'parts', fra: 'parts', alg: 'rules' };
 function lesson(id) {
   const k = skill(id), x = S.sk[id];
-  return `<div class="page"><button class="back" data-go="tab:maths">${svg(I.back)}All topics</button><h1>${k.name}</h1><p>Level ${x.l}: ${lvName(id, x.l)}</p><div class="bar" style="--w:${x.m}%;margin:16px 0 14px;height:14px"><i></i></div><button class="go main" data-go="train:${id}">Practise, 10 questions</button></div>
+  return `<div class="page"><button class="back" data-go="tab:maths">${svg(I.back)}All topics</button><h1>${k.name}</h1><p>Level ${x.l}: ${lvName(id, x.l)}</p><div class="bar" style="--w:${x.m}%;margin:16px 0 14px;height:14px"><i></i></div><button class="go main" data-go="train:${id}">Practise, 10 questions</button>${SHEET_FOR[id] ? `<button class="go quiet" data-go="page:${SHEET_FOR[id]}">Study: ${SHEETS[SHEET_FOR[id]].name.toLowerCase()}</button>` : ''}</div>
   <div class="duo"><section><h2>Methods</h2><ul class="tips">${k.tips.map(t => `<li><h3>${t[0]}</h3><p>${t[1]}</p></li>`).join('')}</ul></section>
   <section><h2>Levels</h2><ul class="lvls">${k.lv.map((v, i) => `<li class="${i + 1 < x.l ? 'past' : i + 1 === x.l ? 'now' : ''}"><i>${i + 1}</i><span>${v[0]}</span>${i + 1 === x.l ? '<span>Current</span>' : `<button data-go="train:${id}:${i + 1}" aria-label="Play level ${i + 1}">Play</button>`}</li>`).join('')}</ul></section></div>`;
 }
@@ -212,7 +257,7 @@ function draw() {
   lens.to(TABS.findIndex(t => t[0] === view));
 }
 function show(v, s = null) { const at = k => TABS.findIndex(t => t[0] === k), d = at(v) - at(view); app.style.setProperty('--dx', (s ? 1 : Math.sign(d)) * 26 + 'px'); view = v; sub = s; draw(); app.style.animation = 'none'; app.offsetWidth; app.style.animation = ''; scrollTo(0, 0); const h = '#' + (s ? 'maths-' + s : v); if (location.hash !== h) try { history.replaceState(null, '', h); } catch {} }
-function route() { const [v, s] = location.hash.slice(1).split('-'); show(screens[v] ? v : 'home', v === 'maths' && skill(s) ? s : null); }
+function route() { const [v, s] = location.hash.slice(1).split('-'); show(screens[v] ? v : 'home', v === 'maths' && (skill(s) || SHEETS[s] || s === 'study') ? s : null); }
 
 /* ---------- Maths round ---------- */
 let G = null, timers = [];
@@ -226,7 +271,8 @@ function startMath(mode, id, lv) {
   let list = null;
   if (mode === 'daily') { if (S.daily.d === dayKey()) return; setSeed(true); list = [['add', 4], ['mul', 3], ['sub', 5], ['pct', 2], ['div', 4], ['fra', 2], ['mul', 6], ['pow', 2], ['alg', 6], ['pct', 6]].map(([i, l]) => makeQ(i, l)); setSeed(false); }
   if (mode === 'review') { list = due().slice(0, 10).map(e => ({ ...e })); if (!list.length) return; }
-  open({ kind: 'math', mode, id, lv, list, i: 0, n: mode === 'sprint' ? Infinity : mode === 'test' ? 24 : list ? list.length : 10, ok: 0, log: [], xp: 0, inp: '', wait: false, from: id && { ...S.sk[id] }, lv0: level().l, combo: 0 });
+  if (mode === 'study') { if (!isSheetKey(id)) return; list = quiz(id); }
+  open({ kind: 'math', mode, id, lv, list, i: 0, n: mode === 'sprint' ? Infinity : mode === 'test' ? 24 : list ? list.length : 10, ok: 0, log: [], xp: 0, inp: '', wait: false, from: mode === 'train' && { ...S.sk[id] }, lv0: level().l, combo: 0 });
   if (mode === 'test') G.test = Object.fromEntries(SKILLS.map(s => [s.id, { l: 4, step: 3 }]));
   play.innerHTML = `<div class="stage"><div class="topbar"><button class="x" data-p="quit" aria-label="Quit">${svg(I.close)}</button><div class="bar"><i></i></div><span class="num" id="cnt"></span></div>
   <div class="mid"><p class="note" id="note"></p><div class="ask big num" id="ask" aria-live="polite"></div><div class="typed" id="typed"></div></div><div id="pad"></div></div>`;
@@ -270,7 +316,7 @@ function answer(ok) {
   if (ok) { beads(1); const x = fast ? 15 : 10; g.xp += x; S.xp += x; }
   const s = S.sk[q.id]; s.n++; s.t += ms; s.last = Date.now(); if (ok) s.ok++;
   if (g.mode === 'test') { const t = g.test[q.id]; if (!ok) t.l = Math.max(1, t.l - t.step); else if (ms < TARGET[q.l - 1] * 2500) t.l = Math.min(10, t.l + t.step); t.step = Math.max(1, t.step - 1); if (g.i % 3 === 2) { s.l = t.l; s.m = 0; } }
-  else if (q.l === s.l && g.mode !== 'review') { s.m += ok ? (fast ? 12 : 7) : -9; if (s.m >= 100) { if (s.l < 10) { s.l++; s.m = 0; } else s.m = 100; } else if (s.m < 0) { if (s.l > 1) { s.l--; s.m = 55; } else s.m = 0; } }
+  else if (q.l === s.l && g.mode !== 'review' && g.mode !== 'study') { s.m += ok ? (fast ? 12 : 7) : -9; if (s.m >= 100) { if (s.l < 10) { s.l++; s.m = 0; } else s.m = 100; } else if (s.m < 0) { if (s.l > 1) { s.l--; s.m = 55; } else s.m = 0; } }
   const e = S.err.find(e => e.q === q.q && e.id === q.id);
   if (!ok && g.mode !== 'test') { if (e) { e.box = 0; e.due = dayKey(); } else if (S.err.length < 80) S.err.push({ en: 1, q: q.q, a: q.a, h: q.h, n: q.n || '', k: q.k || '', s: q.s ? 1 : 0, id: q.id, l: q.l, box: 0, due: dayKey() }); }
   else if (ok && e && g.mode === 'review') { if (e.box >= 3) S.err.splice(S.err.indexOf(e), 1); else { e.due = dayKey(shift([1, 3, 7][e.box])); e.box++; } }
@@ -287,14 +333,14 @@ function finish() {
   const g = G, n = g.log.length, avg = n ? g.log.reduce((a, b) => a + b.ms, 0) / n / 1000 : 0, miss = g.log.filter(l => !l.ok); let title, text;
   if (g.mode === 'test') { S.tested = true; const lv = [...SKILLS].sort((a, b) => S.sk[b.id].l - S.sk[a.id].l); title = 'Test complete'; const hi = S.sk[lv[0].id].l, lo = S.sk[lv[7].id].l; text = hi === lo ? `You start at level ${hi} everywhere. It climbs fast if you play every day.` : `Your strongest topic: ${lv[0].name.toLowerCase()}, level ${S.sk[lv[0].id].l}. To work on: ${lv[7].name.toLowerCase()}, level ${S.sk[lv[7].id].l}.`; }
   else if (g.mode === 'sprint') { const old = S.rec.sprint; title = plural(g.ok, 'correct answer'); if (g.ok && g.ok > (old || 0)) { S.rec.sprint = g.ok; text = old ? `New best, up by ${g.ok - old}.` : 'First best set.'; } else text = `Your best is still ${old || 0}.`; }
-  else { title = `${g.ok} out of ${g.n}`; if (g.mode === 'train') { const s = S.sk[g.id], k = skill(g.id).name; text = s.l > g.from.l ? `${k} moves up to level ${s.l}: ${lvName(g.id, s.l)}.` : s.l < g.from.l ? `Let’s firm up level ${s.l} before moving up again.` : `${k}, level ${s.l} is ${Math.round(s.m)}% full.`; } else if (g.mode === 'daily') text = 'Next challenge tomorrow.'; else { const e = due().length; text = e ? `${plural(e, 'mistake')} left to review.` : 'All reviewed for today.'; } }
-  save(); end(title, text, [[num(Math.round(avg * 10) / 10) + ' s', 'per question'], ['+' + g.xp, 'XP'], ['+' + g.ok, g.ok === 1 ? 'bead' : 'beads']], g.log.slice(-24).map(l => l.ok), miss, g.mode === 'daily' || g.mode === 'test' || (g.mode === 'review' && !due().length) ? null : g.mode + (g.id ? ':' + g.id + (g.lv ? ':' + g.lv : '') : ''));
+  else { title = `${g.ok} out of ${g.n}`; if (g.mode === 'train') { const s = S.sk[g.id], k = skill(g.id).name; text = s.l > g.from.l ? `${k} moves up to level ${s.l}: ${lvName(g.id, s.l)}.` : s.l < g.from.l ? `Let’s firm up level ${s.l} before moving up again.` : `${k}, level ${s.l} is ${Math.round(s.m)}% full.`; } else if (g.mode === 'daily') text = 'Next challenge tomorrow.'; else if (g.mode === 'study') { const p = Math.round(g.ok / g.n * 100), old = S.study[g.id] || 0; S.study[g.id] = Math.max(old, p); text = p === 100 ? `${sheetName(g.id)}: you know it by heart.` : p > old ? `${sheetName(g.id)}: ${p}% known, your best so far.` : `${sheetName(g.id)}: your best is still ${old}%.`; } else { const e = due().length; text = e ? `${plural(e, 'mistake')} left to review.` : 'All reviewed for today.'; } }
+  finishQuest(g.mode === 'daily' ? 'daily' : g.mode === 'study' ? 'sheet:' + g.id : g.mode === 'train' ? 'train:' + g.id : ''); save(); end(title, text, [[num(Math.round(avg * 10) / 10) + ' s', 'per question'], ['+' + g.xp, 'XP'], ['+' + g.ok, g.ok === 1 ? 'bead' : 'beads']], g.log.slice(-24).map(l => l.ok), miss, g.mode === 'daily' || g.mode === 'test' || (g.mode === 'review' && !due().length) ? null : g.mode + (g.id ? ':' + g.id + (g.lv ? ':' + g.lv : '') : ''));
 }
 function end(title, text, facts, res, miss, again) {
   const g = G, L = level().l; g.kind = 'end'; timers.forEach(t => { clearTimeout(t); clearInterval(t); });
-  const plus = [g.goal && `Abacus full: ${plural(streak(), 'day')} in a row.`, L > g.lv0 && `You reached level ${L}.`].filter(Boolean).join(' ');
+  const nq = g.wasQuest && nextQuest(), plus = [g.quest, g.goal && `Abacus full: ${plural(streak(), 'day')} in a row.`, L > g.lv0 && `You reached level ${L}.`].filter(Boolean).join(' ');
   play.innerHTML = `<div class="stage"><div class="mid">${res ? `<div class="result">${res.map((o, i) => `<i class="${o ? 'on' : ''}" style="--i:${i}"></i>`).join('')}</div>` : ''}<h1 class="end num" tabindex="-1">${title}</h1><p>${text}</p>${plus ? `<p><b>${plus}</b></p>` : ''}<div class="facts num">${facts.map(f => `<div><b>${f[0]}</b>${f[1]}</div>`).join('')}</div>
-  ${miss?.length ? `<div class="miss"><h3>Worth remembering</h3><ul class="num">${miss.slice(0, 5).map(m => `<li><span>${esc(m.q.q)}</span><b>${esc(sg0(m.q.a))}</b></li>`).join('')}</ul></div>` : ''}</div>${again ? `<button class="go" data-go="${again}">Play again</button>` : ''}${g.mode === 'daily' ? '<button class="go" data-p="share">Share my score</button>' : ''}<button class="go ${again || g.mode === 'daily' ? 'ghost' : ''}" data-p="quit">Done</button></div>`;
+  ${miss?.length ? `<div class="miss"><h3>Worth remembering</h3><ul class="num">${miss.slice(0, 5).map(m => `<li><span>${esc(m.q.q)}</span><b>${esc(sg0(m.q.a))}</b></li>`).join('')}</ul></div>` : ''}</div>${nq ? `<button class="go" data-go="${nq}">Next quest: ${questInfo(nq)[0]}</button><div class="pair">` : ''}${again ? `<button class="go${nq ? ' ghost' : ''}" data-go="${again}">Play again</button>` : ''}${g.mode === 'daily' ? `<button class="go${nq ? ' ghost' : ''}" data-p="share">Share my score</button>` : ''}<button class="go ${again || g.mode === 'daily' || nq ? 'ghost' : ''}" data-p="quit">Done</button>${nq ? '</div>' : ''}</div>`;
   play.scrollTop = 0; $('.end', play).focus({ preventScroll: true }); beep(660, .2);
 }
 
@@ -306,11 +352,10 @@ const GAMES = {
   stroop: { name: 'Colour or word', desc: 'Pick the ink, ignore the word', ic: 'drop', unit: 'Correct answers in 45 seconds', fmt: v => String(v), run: runStroop, focus: 1 },
   schulte: { name: '1 to 25', desc: 'Tap the numbers in order', ic: 'eye', unit: 'Best time', fmt: v => num(v) + ' s', run: runSchulte, focus: 1, low: 1 }
 };
-function nextGame() { const k = Object.keys(GAMES); return k[Math.floor(shift(0) / 864e5) % k.length]; }
 function startGame(id) { open({ kind: id, xp: 0, lv0: level().l }); play.innerHTML = `<div class="stage"><div class="topbar"><button class="x" data-p="quit" aria-label="Quit">${svg(I.close)}</button><div class="bar"><i></i></div><span class="num" id="cnt"></span></div><div class="mid" id="mid"></div><div id="pad"></div></div>`; GAMES[id].run(); }
 function endGame(id, score, title, text) {
   const g = GAMES[id], old = S.rec[id], best = score > 0 && (old === undefined || (g.low ? score < old : score > old)); if (best) S.rec[id] = score;
-  S.xp += 40; beads(5); G.xp = 40; save();
+  S.xp += 40; beads(5); G.xp = 40; finishQuest(id); save();
   end(title, text + (best && old !== undefined ? ' New best.' : ''), [[S.rec[id] !== undefined ? g.fmt(S.rec[id]) : '–', 'best'], ['+40', 'XP'], ['+5', 'beads']], null, null, id);
 }
 const bar = p => $('.bar', play).style.setProperty('--w', p + '%'), cnt = t => $('#cnt').textContent = t;
@@ -395,6 +440,9 @@ function runSchulte() {
 function go(a) {
   const [k, id, l] = a.split(':');
   if (k === 'daily' && S.daily.d === dayKey()) return share();
+  if (G && (k === 'sheet' || k === 'page')) close();
+  if (k === 'sheets') return show('maths', 'study'); if (k === 'page') return show('maths', id);
+  if (k === 'sheet') { if (id[0] === 't') tbl = id === 'tall' ? 'all' : +id.slice(1); hide = false; return show('maths', sheetOf(id)); }
   if (k === 'tab') return show(id); if (k === 'lesson') return show('maths', id);
   if (GAMES[k]) return startGame(k); startMath(k, id, +l || undefined);
 }
@@ -409,6 +457,9 @@ document.addEventListener('click', e => {
   if (e.detail === 0 && G) { if (d.k) return padHit(d.k); if (d.c) return G.cell?.(+d.c, b); if (d.ink) return G.ink?.(+d.ink); } // keyboard and screen reader
   if (d.go) go(d.go); else if (d.p) act(d.p);
   else if (d.goal) { S.goal = +d.goal; const t = today(); if (t.b >= S.goal) t.g = 1; save(); draw(); }
+  else if (d.tbl) { tbl = d.tbl === 'all' ? 'all' : +d.tbl; draw(); }
+  else if (d.hide !== undefined) { hide = !hide; draw(); }
+  else if (d.rev) { const on = b.classList.toggle('on'); b.textContent = on ? d.rev : '?'; }
   else if (d.hour) { const h = +d.hour, t = P.t.includes(h) ? P.t.filter(x => x !== h) : [...P.t, h].sort((a, b) => a - b); if (t.length) { P.t = t; if (P.copied) P.redo = 1; keepP(); } redoRem(!t.length ? 'Keep at least one time.' : P.e ? 'Times changed. Copy the new code and replace the one on GitHub.' : ''); }
   else if (d.rem) remind(d.rem);
   else if (d.snd) { S.snd = d.snd === '1'; save(); draw(); beep(620); }
