@@ -12,6 +12,7 @@ const I = {
 };
 
 /* ---------- Dates. A day ends at 4 in the morning, so a late night routine still counts for that evening. ---------- */
+// Saves keep the app's first working name, so nothing already entered is lost
 const KEY = 'rituel1', DAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], WEEK = [1, 2, 3, 4, 5, 6, 0];
 const dayKey = (d = shift(0)) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 function shift(n) { const d = new Date(Date.now() - 4 * 36e5); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + n); return d; }

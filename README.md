@@ -13,9 +13,9 @@ There is no build step: the files are served as they are. To try it locally, run
 
 Progress stays in the device's browser.
 
-## Rituel
+## Galet
 
-`rituel/` is a second, separate app served from the same site at `/boulier/rituel/`: morning and night skincare routines, with guided gua sha, massage and face exercises.
+`galet/` is a second, separate app served from the same site at `/boulier/galet/`: morning and night skincare routines, with guided gua sha, massage and face exercises.
 
 - `products.js`: product types, their usual place in a routine, and the bottles drawn on the shelf
 - `moves.js`: the 22 movements (drawing, timing, spoken cues, instructions)
