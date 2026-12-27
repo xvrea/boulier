@@ -1,7 +1,7 @@
 // Keeps the app usable offline: network first, local copy when there is no connection.
 const C = 'boulier-7', STATE = 'boulier-state', FILES = ['./', 'style.css', 'questions.js', 'study.js', 'app.js', 'manifest.webmanifest', 'icon-180.png'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(C).then(c => c.addAll(FILES))); });
-// Galet lives on the same site: only this app's own old copies are removed
+// Galet (xvrea/galet) lives on the same site: only this app's own old copies are removed
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('boulier-') && x !== C && x !== STATE).map(x => caches.delete(x)))).then(() => clients.claim())));
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
